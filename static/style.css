@@ -1,0 +1,357 @@
+/* ============================================
+   Log Analyzer - Responsive Styles
+   ============================================ */
+
+/* --- Base & Global --- */
+body {
+  background: #f0f2f5;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  overflow-x: hidden;
+}
+
+.navbar {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+/* --- Cards --- */
+.card {
+  border: none;
+  border-radius: 15px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  margin-bottom: 20px;
+}
+
+.card-header {
+  background: white;
+  border-bottom: 2px solid #f0f2f5;
+  border-radius: 15px 15px 0 0 !important;
+  font-weight: 600;
+}
+
+/* --- Stat Cards --- */
+.stat-card {
+  background: white;
+  border-radius: 15px;
+  padding: 20px 15px;
+  text-align: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  height: 100%;
+  transition: transform 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+}
+
+.stat-card .icon {
+  font-size: 2.5rem;
+  color: #667eea;
+}
+
+.stat-card .number {
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 10px 0;
+}
+
+.stat-card .label {
+  color: #6c757d;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* --- Upload Area --- */
+.upload-area {
+  border: 3px dashed #dee2e6;
+  border-radius: 15px;
+  padding: 60px 20px;
+  text-align: center;
+  transition: all 0.3s;
+  cursor: pointer;
+}
+
+.upload-area:hover,
+.upload-area.dragover {
+  border-color: #667eea;
+  background: #f8f9ff;
+}
+
+.upload-area i {
+  font-size: 4rem;
+  color: #667eea;
+  margin-bottom: 20px;
+}
+
+/* --- Badges --- */
+.badge-bot {
+  background: #ff6b6b;
+  color: white;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  display: inline-block;
+}
+
+.badge-human {
+  background: #51cf66;
+  color: white;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 0.75rem;
+  display: inline-block;
+}
+
+/* --- Table --- */
+#logTable_wrapper {
+  padding: 10px 0;
+}
+
+#logTable td {
+  vertical-align: middle;
+  font-size: 0.9rem;
+}
+
+#logTable td code {
+  font-size: 0.85rem;
+}
+
+/* Truncate long URL in table */
+.log-url-cell {
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Filter Section --- */
+.filter-section {
+  background: white;
+  padding: 20px;
+  border-radius: 15px;
+  margin-bottom: 20px;
+}
+
+/* --- Chart containers --- */
+.chart-card-body {
+  min-height: 420px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  overflow: hidden;
+}
+
+.chart-card-body .js-plotly-plot,
+.chart-card-body .plot-container,
+.chart-card-body svg {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* Fix Plotly default div sizing */
+.chart-card-body > div {
+  width: 100% !important;
+  max-width: 100%;
+}
+}
+
+/* ============================================
+   RESPONSIVE — Mobile First
+   ============================================ */
+
+/* Small devices (phones, <576px) */
+@media (max-width: 575.98px) {
+  .container.py-4 {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    padding-top: 1rem !important;
+    padding-bottom: 1rem !important;
+  }
+
+  .navbar .container {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .navbar-brand {
+    font-size: 1rem;
+  }
+
+  /* Upload area smaller on mobile */
+  .upload-area {
+    padding: 30px 15px;
+  }
+
+  .upload-area i {
+    font-size: 2.5rem;
+  }
+
+  .upload-area h5 {
+    font-size: 1rem;
+  }
+
+  .upload-area p {
+    font-size: 0.85rem;
+  }
+
+  /* Stat cards stack 2 per row */
+  .stat-card {
+    padding: 15px 10px;
+  }
+
+  .stat-card .icon {
+    font-size: 1.8rem;
+  }
+
+  .stat-card .number {
+    font-size: 1.5rem;
+  }
+
+  .stat-card .label {
+    font-size: 0.7rem;
+  }
+
+  /* Card header buttons stack vertically */
+  .card-header .d-flex {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 6px;
+  }
+
+  .card-header .d-flex div {
+    display: flex;
+    gap: 6px;
+  }
+
+  .card-header .d-flex div .btn {
+    flex: 1;
+    font-size: 0.8rem;
+    padding: 4px 8px;
+  }
+
+  /* Filter section stack */
+  .filter-section .row {
+    --bs-gutter-y: 0.5rem;
+  }
+
+  /* Table font smaller */
+  #logTable {
+    font-size: 0.8rem;
+  }
+
+  #logTable td,
+  #logTable th {
+    padding: 6px 8px;
+  }
+
+  #logTable td code {
+    font-size: 0.75rem;
+  }
+
+  .log-url-cell {
+    max-width: 150px;
+  }
+
+  .badge-bot,
+  .badge-human {
+    font-size: 0.65rem;
+    padding: 2px 6px;
+  }
+
+  /* Chart containers */
+  .chart-card-body {
+    min-height: 300px;
+    padding: 5px;
+  }
+
+  /* DataTable controls */
+  .dataTables_wrapper .dataTables_length,
+  .dataTables_wrapper .dataTables_filter {
+    text-align: left !important;
+    margin-bottom: 8px;
+  }
+
+  .dataTables_wrapper .dataTables_filter input {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+  }
+
+  .dataTables_wrapper .dataTables_length select {
+    width: auto;
+  }
+}
+
+/* Medium devices (tablets, 576px - 991px) */
+@media (min-width: 576px) and (max-width: 991.98px) {
+  .container.py-4 {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+
+  .stat-card .number {
+    font-size: 1.6rem;
+  }
+
+  .log-url-cell {
+    max-width: 200px;
+  }
+
+  .card-header .d-flex {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .card-header .d-flex div .btn {
+    font-size: 0.85rem;
+    padding: 4px 10px;
+  }
+}
+
+/* Large devices fix */
+@media (min-width: 992px) {
+  .log-url-cell {
+    max-width: 350px;
+  }
+}
+
+/* DataTable responsive wrapper */
+.table-responsive {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Smooth scrollbar for table */
+.table-responsive::-webkit-scrollbar {
+  height: 6px;
+}
+
+.table-responsive::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 3px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
+
+.table-responsive::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+}
+
+/* Progress bar */
+.progress {
+  height: 30px;
+  border-radius: 10px;
+}
+
+/* Loading spinner for charts */
+.chart-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  color: #6c757d;
+}
