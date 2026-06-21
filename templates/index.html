@@ -70,34 +70,43 @@
       <!-- Stats Section -->
       <div id="statsSection" style="display: none">
         <div class="row g-3 mb-4" id="statsCards">
-          <div class="col-md-3">
+          <div class="col-md-2 col-6">
             <div class="stat-card">
               <div class="icon"><i class="fas fa-file-alt"></i></div>
               <div class="number" id="totalRequests">0</div>
               <div class="label">Total Requests</div>
             </div>
           </div>
-          <div class="col-md-3">
+          <div class="col-md-2 col-6">
             <div class="stat-card">
               <div class="icon"><i class="fas fa-users"></i></div>
               <div class="number" id="uniqueIPs">0</div>
               <div class="label">Unique IPs</div>
             </div>
           </div>
-          <div class="col-md-3">
+          <div class="col-md-2 col-6">
             <div class="stat-card">
               <div class="icon"><i class="fas fa-robot"></i></div>
               <div class="number" id="botCount">0</div>
               <div class="label">Bot Requests</div>
             </div>
           </div>
-          <div class="col-md-3">
+          <div class="col-md-2 col-6">
             <div class="stat-card">
               <div class="icon">
                 <i class="fas fa-exclamation-triangle"></i>
               </div>
               <div class="number" id="errorCount">0</div>
               <div class="label">Errors (4xx/5xx)</div>
+            </div>
+          </div>
+          <div class="col-md-2 col-6">
+            <div class="stat-card">
+              <div class="icon attack-icon">
+                <i class="fas fa-shield-alt"></i>
+              </div>
+              <div class="number" id="suspiciousCount">0</div>
+              <div class="label">Suspicious IPs</div>
             </div>
           </div>
         </div>
@@ -187,6 +196,15 @@
                     <option value="human">Hanya Human</option>
                   </select>
                 </div>
+                <div class="col-md-3">
+                  <select class="form-control" id="filterAttack">
+                    <option value="">Semua Trafik</option>
+                    <option value="clean">Bersih (No Attack)</option>
+                    <option value="Bruteforce">Bruteforce</option>
+                    <option value="Scanning">Scanning</option>
+                    <option value="Suspicious">Suspicious</option>
+                  </select>
+                </div>
               </div>
             </div>
             <div class="table-responsive">
@@ -200,6 +218,7 @@
                     <th>Status</th>
                     <th>Size (bytes)</th>
                     <th>Bot</th>
+                    <th>Attack</th>
                   </tr>
                 </thead>
                 <tbody id="logTableBody"></tbody>
@@ -281,6 +300,7 @@
       function displayStats(data) {
         $("#totalRequests").text(data.total);
         $("#uniqueIPs").text(data.unique_ips);
+        $("#suspiciousCount").text(data.suspicious_ips || 0);
 
         // Hitung bot count
         let botCount = 0;
@@ -333,6 +353,15 @@
                 ? "text-warning"
                 : "text-success";
 
+          const attackBadge = row.attack_type
+            ? row.attack_type.split(', ').map(type => {
+                const cls = type === 'Bruteforce' ? 'badge-attack-bruteforce' :
+                            type === 'Scanning' ? 'badge-attack-scanning' :
+                            'badge-attack-suspicious';
+                return `<span class="${cls}"><i class="fas fa-exclamation-circle me-1"></i>${type}</span>`;
+              }).join(' ')
+            : '<span class="text-muted small">—</span>';
+
           tbody.append(`
                     <tr>
                         <td><code>${row.ip}</code></td>
@@ -342,6 +371,7 @@
                         <td class="${statusClass} fw-bold">${row.status_code}</td>
                         <td>${row.size}</td>
                         <td>${botBadge}</td>
+                        <td>${attackBadge}</td>
                     </tr>
                 `);
         });
@@ -359,7 +389,7 @@
         });
 
         // Setup filters
-        $("#filterIP, #filterURL, #filterStatus, #filterBot").on(
+        $("#filterIP, #filterURL, #filterStatus, #filterBot, #filterAttack").on(
           "keyup change",
           function () {
             applyFilters();
@@ -372,6 +402,7 @@
         const filterURL = $("#filterURL").val().toLowerCase();
         const filterStatus = $("#filterStatus").val();
         const filterBot = $("#filterBot").val();
+        const filterAttack = $("#filterAttack").val();
 
         if (!dataTable) return;
 
@@ -393,6 +424,13 @@
           // Bot filter
           if (filterBot === "bot" && !row.bot_name) return false;
           if (filterBot === "human" && row.bot_name) return false;
+
+          // Attack filter
+          if (filterAttack === "clean" && row.attack_type) return false;
+          if (filterAttack && filterAttack !== "clean" && filterAttack !== "") {
+            if (!row.attack_type) return false;
+            if (!row.attack_type.includes(filterAttack)) return false;
+          }
 
           return true;
         });

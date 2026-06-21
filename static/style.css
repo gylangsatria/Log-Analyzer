@@ -102,6 +102,50 @@ body {
   display: inline-block;
 }
 
+/* --- Attack Badges --- */
+.badge-attack-bruteforce {
+  background: #e03131;
+  color: white;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 0.7rem;
+  display: inline-block;
+  margin: 1px 2px;
+  white-space: nowrap;
+  animation: pulse-attack 2s infinite;
+}
+
+.badge-attack-scanning {
+  background: #e8590c;
+  color: white;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 0.7rem;
+  display: inline-block;
+  margin: 1px 2px;
+  white-space: nowrap;
+}
+
+.badge-attack-suspicious {
+  background: #f08c00;
+  color: white;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-size: 0.7rem;
+  display: inline-block;
+  margin: 1px 2px;
+  white-space: nowrap;
+}
+
+@keyframes pulse-attack {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.8; }
+}
+
+.attack-icon {
+  color: #e03131 !important;
+}
+
 /* --- Table --- */
 #logTable_wrapper {
   padding: 10px 0;
@@ -153,7 +197,6 @@ body {
 .chart-card-body > div {
   width: 100% !important;
   max-width: 100%;
-}
 }
 
 /* ============================================
@@ -254,7 +297,10 @@ body {
   }
 
   .badge-bot,
-  .badge-human {
+  .badge-human,
+  .badge-attack-bruteforce,
+  .badge-attack-scanning,
+  .badge-attack-suspicious {
     font-size: 0.65rem;
     padding: 2px 6px;
   }
