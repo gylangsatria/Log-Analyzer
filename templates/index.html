@@ -142,7 +142,7 @@
     <script>
         let currentData = [];
         let dataTable = null;
-        const t = {{ t|tojson }};
+        const translations = {{ t|tojson }};
 
         $('#dropZone').on('click', () => $('#fileInput').click());
         $('#dropZone').on('dragover', (e) => { e.preventDefault(); $('#dropZone').addClass('bg-slate-50'); });
@@ -182,7 +182,7 @@
                         setTimeout(() => window.dispatchEvent(new Event('resize')), 200);
                     }
                 },
-                error: (xhr) => { $('#uploadProgress').hide(); alert(xhr.responseJSON?.error || t.msg_upload_fail); }
+                error: (xhr) => { $('#uploadProgress').hide(); alert(xhr.responseJSON?.error || translations.msg_upload_fail); }
             });
         }
 
@@ -251,7 +251,7 @@
 
         function exportData(format) {
             const data = currentData;
-            if (!data.length) return alert(t.msg_no_data);
+            if (!data.length) return alert(translations.msg_no_data);
             $.ajax({
                 url: `/export/${format}`,
                 type: 'POST',
