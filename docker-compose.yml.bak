@@ -1,0 +1,13 @@
+services:
+  log-analyzer:
+    build: .
+    container_name: log-analyzer
+    ports:
+      - "3010:5000"
+    volumes:
+      - ./uploads:/app/uploads
+      - ./logs:/app/logs
+    environment:
+      - FLASK_ENV=production
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped

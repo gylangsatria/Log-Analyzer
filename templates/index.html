@@ -1,509 +1,276 @@
-<!doctype html>
-<html lang="id">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Log Analyzer</title>
-    <link
-      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
-      rel="stylesheet"
-    />
-    <link
-      rel="stylesheet"
-      href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css"
-    />
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
-    />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ t.title }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
-  </head>
-  <body>
-    <nav class="navbar navbar-dark">
-      <div class="container">
-        <span class="navbar-brand"
-          ><i class="fas fa-chart-line me-2"></i>Log Analyzer</span
-        >
-        <span class="text-white-50 small"
-          ><i class="fas fa-docker me-1"></i> v1.0</span
-        >
-      </div>
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <style>
+        .dataTables_wrapper .dataTables_paginate .paginate_button.current { background: #1e293b !important; color: white !important; border: none; }
+        table.dataTable thead th { border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+        .stat-card { @apply bg-white p-4 rounded-lg border border-slate-200 shadow-sm; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased">
+    <nav class="bg-slate-900 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 h-16 flex justify-between items-center">
+            <div class="flex items-center space-x-2">
+                <i class="fas fa-chart-line text-blue-400"></i>
+                <span class="font-bold text-lg tracking-tight">{{ t.title }}</span>
+            </div>
+            <div class="flex items-center space-x-4 text-sm font-medium">
+                <a href="{{ url_for('set_lang', lang='id') }}" class="hover:text-blue-400 {% if lang == 'id' %}text-blue-400 underline underline-offset-4{% endif %}">ID</a>
+                <span class="text-slate-700">|</span>
+                <a href="{{ url_for('set_lang', lang='en') }}" class="hover:text-blue-400 {% if lang == 'en' %}text-blue-400 underline underline-offset-4{% endif %}">EN</a>
+            </div>
+        </div>
     </nav>
 
-    <div class="container py-4">
-      <!-- Upload Section -->
-      <div class="card">
-        <div class="card-body">
-          <div class="upload-area" id="dropZone">
-            <i class="fas fa-cloud-upload-alt"></i>
-            <h5 class="mt-3">Upload File Log</h5>
-            <p class="text-muted">
-              Drag & drop atau klik untuk upload (format .log, .txt)
-            </p>
-            <input
-              type="file"
-              id="fileInput"
-              accept=".log,.txt"
-              style="display: none"
-            />
-            <button
-              class="btn btn-primary mt-2"
-              onclick="document.getElementById('fileInput').click()"
-            >
-              <i class="fas fa-folder-open me-2"></i>Pilih File
-            </button>
-          </div>
-          <div id="uploadProgress" class="mt-3" style="display: none">
-            <div class="progress">
-              <div
-                class="progress-bar progress-bar-striped progress-bar-animated"
-                style="width: 100%"
-              >
-                Memproses...
-              </div>
+    <div class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Upload -->
+        <div class="bg-white rounded-xl border border-slate-200 p-8 mb-8 text-center shadow-sm">
+            <div id="dropZone" class="border-2 border-dashed border-slate-300 rounded-xl p-10 cursor-pointer hover:border-slate-400 transition-all">
+                <i class="fas fa-cloud-upload-alt text-4xl text-slate-400 mb-4"></i>
+                <h2 class="text-xl font-bold mb-2 text-slate-800">{{ t.upload_title }}</h2>
+                <p class="text-slate-500 mb-6">{{ t.upload_desc }}</p>
+                <input type="file" id="fileInput" accept=".log,.txt" class="hidden">
+                <button onclick="document.getElementById('fileInput').click()" class="bg-slate-900 text-white px-8 py-2 rounded-lg font-semibold hover:bg-slate-800 transition-colors">
+                    <i class="fas fa-folder-open mr-2"></i>{{ t.btn_choose }}
+                </button>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Stats Section -->
-      <div id="statsSection" style="display: none">
-        <div class="row g-3 mb-4" id="statsCards">
-          <div class="col-md-2 col-6">
-            <div class="stat-card">
-              <div class="icon"><i class="fas fa-file-alt"></i></div>
-              <div class="number" id="totalRequests">0</div>
-              <div class="label">Total Requests</div>
+            <div id="uploadProgress" class="mt-6 hidden">
+                <div class="w-full bg-slate-100 rounded-full h-2 mb-2 overflow-hidden">
+                    <div class="bg-blue-500 h-full w-full animate-[progress_2s_ease-in-out_infinite] origin-left"></div>
+                </div>
+                <p class="text-sm text-slate-500 italic">{{ t.msg_processing }}</p>
             </div>
-          </div>
-          <div class="col-md-2 col-6">
-            <div class="stat-card">
-              <div class="icon"><i class="fas fa-users"></i></div>
-              <div class="number" id="uniqueIPs">0</div>
-              <div class="label">Unique IPs</div>
-            </div>
-          </div>
-          <div class="col-md-2 col-6">
-            <div class="stat-card">
-              <div class="icon"><i class="fas fa-robot"></i></div>
-              <div class="number" id="botCount">0</div>
-              <div class="label">Bot Requests</div>
-            </div>
-          </div>
-          <div class="col-md-2 col-6">
-            <div class="stat-card">
-              <div class="icon">
-                <i class="fas fa-exclamation-triangle"></i>
-              </div>
-              <div class="number" id="errorCount">0</div>
-              <div class="label">Errors (4xx/5xx)</div>
-            </div>
-          </div>
-          <div class="col-md-2 col-6">
-            <div class="stat-card">
-              <div class="icon attack-icon">
-                <i class="fas fa-shield-alt"></i>
-              </div>
-              <div class="number" id="suspiciousCount">0</div>
-              <div class="label">Suspicious IPs</div>
-            </div>
-          </div>
         </div>
 
-        <!-- Charts -->
-        <div class="row g-3">
-          <div class="col-md-6">
-            <div class="card">
-              <div class="card-header">
-                <i class="fas fa-chart-pie me-2"></i>Distribusi Status Code
-              </div>
-              <div class="card-body chart-card-body" id="chartStatus"></div>
+        <!-- Stats -->
+        <div id="statsSection" class="hidden space-y-8">
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <div class="stat-card">
+                    <div class="text-slate-500 text-xs uppercase font-bold tracking-wider mb-1">{{ t.stats_total }}</div>
+                    <div id="totalRequests" class="text-2xl font-bold text-slate-900">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="text-slate-500 text-xs uppercase font-bold tracking-wider mb-1">{{ t.stats_unique }}</div>
+                    <div id="uniqueIPs" class="text-2xl font-bold text-slate-900">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="text-slate-500 text-xs uppercase font-bold tracking-wider mb-1">{{ t.stats_bots }}</div>
+                    <div id="botCount" class="text-2xl font-bold text-slate-900">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="text-slate-500 text-xs uppercase font-bold tracking-wider mb-1">{{ t.stats_errors }}</div>
+                    <div id="errorCount" class="text-2xl font-bold text-red-600">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="text-slate-500 text-xs uppercase font-bold tracking-wider mb-1">{{ t.stats_suspicious }}</div>
+                    <div id="suspiciousCount" class="text-2xl font-bold text-amber-600">0</div>
+                </div>
             </div>
-          </div>
-          <div class="col-md-6">
-            <div class="card">
-              <div class="card-header">
-                <i class="fas fa-users me-2"></i>Top 10 IP Teraktif
-              </div>
-              <div class="card-body chart-card-body" id="chartIPs"></div>
-            </div>
-          </div>
-          <div class="col-12">
-            <div class="card">
-              <div class="card-header">
-                <i class="fas fa-calendar-alt me-2"></i>Traffic Harian
-              </div>
-              <div class="card-body chart-card-body" id="chartTraffic"></div>
-            </div>
-          </div>
-        </div>
 
-        <!-- Filter & Table -->
-        <div class="card mt-3">
-          <div class="card-header">
-            <div class="d-flex justify-content-between align-items-center">
-              <span><i class="fas fa-table me-2"></i>Detail Log</span>
-              <div>
-                <button
-                  class="btn btn-sm btn-success me-2"
-                  onclick="exportData('csv')"
-                >
-                  <i class="fas fa-file-csv me-1"></i>Export CSV
-                </button>
-                <button
-                  class="btn btn-sm btn-outline-success me-2"
-                  onclick="exportData('xlsx')"
-                >
-                  <i class="fas fa-file-excel me-1"></i>Export Excel
-                </button>
-                <button
-                  class="btn btn-sm btn-info"
-                  onclick="exportData('json')"
-                >
-                  <i class="fas fa-file-code me-1"></i>Export JSON
-                </button>
-              </div>
+            <!-- Charts -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm" id="chartStatus"></div>
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm" id="chartIPs"></div>
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm lg:col-span-2" id="chartTraffic"></div>
             </div>
-          </div>
-          <div class="card-body">
-            <div class="filter-section">
-              <div class="row g-2">
-                <div class="col-md-3">
-                  <input
-                    type="text"
-                    class="form-control"
-                    id="filterIP"
-                    placeholder="Filter IP..."
-                  />
+
+            <!-- Table -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-6 border-b border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
+                    <h3 class="font-bold text-lg"><i class="fas fa-table mr-2 text-slate-400"></i>{{ t.table_detail }}</h3>
+                    <div class="flex gap-2">
+                        <button onclick="exportData('csv')" class="bg-emerald-50 text-emerald-700 px-4 py-1.5 rounded-lg text-sm font-semibold border border-emerald-100 hover:bg-emerald-100 transition-colors">CSV</button>
+                        <button onclick="exportData('xlsx')" class="bg-emerald-50 text-emerald-700 px-4 py-1.5 rounded-lg text-sm font-semibold border border-emerald-100 hover:bg-emerald-100 transition-colors">Excel</button>
+                        <button onclick="exportData('json')" class="bg-blue-50 text-blue-700 px-4 py-1.5 rounded-lg text-sm font-semibold border border-blue-100 hover:bg-blue-100 transition-colors">JSON</button>
+                        <button onclick="window.location.reload()" class="bg-slate-50 text-slate-700 px-4 py-1.5 rounded-lg text-sm font-semibold border border-slate-200 hover:bg-slate-100 transition-colors">{{ t.btn_clear }}</button>
+                    </div>
                 </div>
-                <div class="col-md-3">
-                  <input
-                    type="text"
-                    class="form-control"
-                    id="filterURL"
-                    placeholder="Filter URL..."
-                  />
+                <div class="p-6">
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
+                        <input type="text" id="filterIP" placeholder="{{ t.filter_ip }}" class="bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+                        <input type="text" id="filterURL" placeholder="{{ t.filter_url }}" class="bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+                        <select id="filterStatus" class="bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-sm focus:outline-none">
+                            <option value="">{{ t.filter_status }}</option>
+                            <option value="200">200 OK</option>
+                            <option value="404">404 Not Found</option>
+                            <option value="500">500 Server Error</option>
+                        </select>
+                        <select id="filterBot" class="bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-sm focus:outline-none">
+                            <option value="">{{ t.filter_bot }}</option>
+                            <option value="bot">{{ t.filter_bot_only }}</option>
+                            <option value="human">{{ t.filter_human_only }}</option>
+                        </select>
+                        <select id="filterAttack" class="bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-sm focus:outline-none">
+                            <option value="">{{ t.filter_attack }}</option>
+                            <option value="clean">{{ t.filter_clean }}</option>
+                            <option value="Bruteforce">Bruteforce</option>
+                            <option value="Scanning">Scanning</option>
+                            <option value="SQL Injection">SQL Injection</option>
+                        </select>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table id="logTable" class="w-full text-sm">
+                            <thead>
+                                <tr>
+                                    <th>{{ t.col_ip }}</th>
+                                    <th>{{ t.col_time }}</th>
+                                    <th>{{ t.col_method }}</th>
+                                    <th>{{ t.col_url }}</th>
+                                    <th>{{ t.col_status }}</th>
+                                    <th>{{ t.col_size }}</th>
+                                    <th>{{ t.col_bot }}</th>
+                                    <th>{{ t.col_attack }}</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logTableBody"></tbody>
+                        </table>
+                    </div>
                 </div>
-                <div class="col-md-3">
-                  <select class="form-control" id="filterStatus">
-                    <option value="">Semua Status</option>
-                    <option value="200">200 OK</option>
-                    <option value="301">301 Redirect</option>
-                    <option value="302">302 Found</option>
-                    <option value="404">404 Not Found</option>
-                    <option value="500">500 Internal Error</option>
-                  </select>
-                </div>
-                <div class="col-md-3">
-                  <select class="form-control" id="filterBot">
-                    <option value="">Semua Trafik</option>
-                    <option value="bot">Hanya Bot</option>
-                    <option value="human">Hanya Human</option>
-                  </select>
-                </div>
-                <div class="col-md-3">
-                  <select class="form-control" id="filterAttack">
-                    <option value="">Semua Trafik</option>
-                    <option value="clean">Bersih (No Attack)</option>
-                    <option value="Bruteforce">Bruteforce</option>
-                    <option value="Scanning">Scanning</option>
-                    <option value="SQL Injection">SQL Injection</option>
-                    <option value="XSS">XSS</option>
-                    <option value="Path Traversal">Path Traversal</option>
-                    <option value="Suspicious">Suspicious</option>
-                  </select>
-                </div>
-              </div>
             </div>
-            <div class="table-responsive">
-              <table id="logTable" class="table table-striped table-hover">
-                <thead>
-                  <tr>
-                    <th>IP</th>
-                    <th>Timestamp</th>
-                    <th>Method</th>
-                    <th>URL</th>
-                    <th>Status</th>
-                    <th>Size (bytes)</th>
-                    <th>Bot</th>
-                    <th>Attack</th>
-                  </tr>
-                </thead>
-                <tbody id="logTableBody"></tbody>
-              </table>
-            </div>
-          </div>
         </div>
-      </div>
     </div>
 
-    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
-
     <script>
-      let currentData = [];
-      let dataTable = null;
+        let currentData = [];
+        let dataTable = null;
+        const t = {{ t|tojson }};
 
-      // Drag & Drop
-      const dropZone = document.getElementById("dropZone");
-      const fileInput = document.getElementById("fileInput");
+        $('#dropZone').on('click', () => $('#fileInput').click());
+        $('#dropZone').on('dragover', (e) => { e.preventDefault(); $('#dropZone').addClass('bg-slate-50'); });
+        $('#dropZone').on('dragleave', () => $('#dropZone').removeClass('bg-slate-50'));
+        $('#dropZone').on('drop', (e) => {
+            e.preventDefault();
+            $('#dropZone').removeClass('bg-slate-50');
+            const files = e.originalEvent.dataTransfer.files;
+            if (files.length) { $('#fileInput')[0].files = files; uploadFile(); }
+        });
+        $('#fileInput').on('change', uploadFile);
 
-      dropZone.addEventListener("click", () => fileInput.click());
-      dropZone.addEventListener("dragover", (e) => {
-        e.preventDefault();
-        dropZone.classList.add("dragover");
-      });
-      dropZone.addEventListener("dragleave", () => {
-        dropZone.classList.remove("dragover");
-      });
-      dropZone.addEventListener("drop", (e) => {
-        e.preventDefault();
-        dropZone.classList.remove("dragover");
-        if (e.dataTransfer.files.length) {
-          fileInput.files = e.dataTransfer.files;
-          uploadFile();
+        function uploadFile() {
+            const file = $('#fileInput')[0].files[0];
+            if (!file) return;
+            const formData = new FormData();
+            formData.append('file', file);
+            $('#uploadProgress').show();
+            $('#statsSection').hide();
+
+            $.ajax({
+                url: '/upload',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                success: (res) => {
+                    $('#uploadProgress').hide();
+                    if (res.success) {
+                        currentData = res.data;
+                        displayStats(res);
+                        $('#chartStatus').html(res.charts.status);
+                        $('#chartIPs').html(res.charts.ips);
+                        $('#chartTraffic').html(res.charts.traffic);
+                        displayTable(res.data);
+                        $('#statsSection').fadeIn();
+                        setTimeout(() => window.dispatchEvent(new Event('resize')), 200);
+                    }
+                },
+                error: (xhr) => { $('#uploadProgress').hide(); alert(xhr.responseJSON?.error || t.msg_upload_fail); }
+            });
         }
-      });
-      fileInput.addEventListener("change", uploadFile);
 
-      function uploadFile() {
-        const file = fileInput.files[0];
-        if (!file) return;
+        function displayStats(data) {
+            $('#totalRequests').text(data.total);
+            $('#uniqueIPs').text(data.unique_ips);
+            $('#suspiciousCount').text(data.suspicious_ips);
+            let botCount = 0, errorCount = 0;
+            data.data.forEach(r => { if (r.bot_name) botCount++; if (r.status_code >= 400) errorCount++; });
+            $('#botCount').text(botCount);
+            $('#errorCount').text(errorCount);
+        }
 
-        const formData = new FormData();
-        formData.append("file", file);
-
-        $("#uploadProgress").show();
-        $("#statsSection").hide();
-
-        $.ajax({
-          url: "/upload",
-          type: "POST",
-          data: formData,
-          processData: false,
-          contentType: false,
-          success: function (response) {
-            $("#uploadProgress").hide();
-            if (response.success) {
-              currentData = response.data;
-              displayStats(response);
-              displayCharts(response.charts);
-              displayTable(response.data);
-              $("#statsSection").fadeIn();
-            } else {
-              alert("Error: " + response.error);
-            }
-          },
-          error: function (xhr) {
-            $("#uploadProgress").hide();
-            alert(
-              "Upload gagal: " + xhr.responseJSON?.error || "Unknown error",
-            );
-          },
-        });
-      }
-
-      function displayStats(data) {
-        $("#totalRequests").text(data.total);
-        $("#uniqueIPs").text(data.unique_ips);
-        $("#suspiciousCount").text(data.suspicious_ips || 0);
-
-        // Hitung bot count
-        let botCount = 0;
-        let errorCount = 0;
-        data.data.forEach((row) => {
-          if (row.bot_name) botCount++;
-          if (row.status_code >= 400) errorCount++;
-        });
-        $("#botCount").text(botCount);
-        $("#errorCount").text(errorCount);
-      }
-
-      function displayCharts(charts) {
-        $("#chartStatus").html(charts.status);
-        $("#chartIPs").html(charts.ips);
-        $("#chartTraffic").html(charts.traffic);
-        // Trigger Plotly resize after charts are rendered
-        setTimeout(resizeCharts, 100);
-      }
-
-      function resizeCharts() {
-        $(".chart-card-body .js-plotly-plot").each(function() {
-          const plot = $(this)[0];
-          if (plot && plot.layout) {
-            Plotly.Plots.resize(plot);
-          }
-        });
-      }
-
-      // Auto-resize charts when window resizes
-      let resizeTimer;
-      $(window).on('resize', function() {
-        clearTimeout(resizeTimer);
-        resizeTimer = setTimeout(resizeCharts, 200);
-      });
-
-      function displayTable(data) {
-        const tbody = $("#logTableBody");
-        tbody.empty();
-
-        data.forEach((row) => {
-          const botBadge = row.bot_name
-            ? `<span class="badge-bot"><i class="fas fa-robot me-1"></i>${row.bot_name}</span>`
-            : `<span class="badge-human"><i class="fas fa-user me-1"></i>Human</span>`;
-
-          const statusClass =
-            row.status_code >= 400
-              ? "text-danger"
-              : row.status_code >= 300
-                ? "text-warning"
-                : "text-success";
-
-          const attackBadge = row.attack_type
-            ? row.attack_type.split(', ').map(type => {
-                let cls = 'badge-attack-suspicious';
-                if (type === 'Bruteforce') cls = 'badge-attack-bruteforce';
-                else if (type === 'Scanning') cls = 'badge-attack-scanning';
-                else if (['SQL Injection', 'XSS', 'Path Traversal'].includes(type)) cls = 'badge-attack-critical';
+        function displayTable(data) {
+            const tbody = $('#logTableBody').empty();
+            data.forEach(r => {
+                const botBadge = r.bot_name ? `<span class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">${r.bot_name}</span>` : `<span class="text-slate-400 text-xs">Human</span>`;
+                const statusCls = r.status_code >= 400 ? 'text-red-600' : (r.status_code >= 300 ? 'text-amber-600' : 'text-emerald-600');
+                const attackBadge = r.attack_type ? `<span class="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">${r.attack_type}</span>` : `<span class="text-slate-300">—</span>`;
                 
-                return `<span class="${cls}"><i class="fas fa-exclamation-circle me-1"></i>${type}</span>`;
-              }).join(' ')
-            : '<span class="text-muted small">—</span>';
-
-          tbody.append(`
-                    <tr>
-                        <td><code>${row.ip}</code></td>
-                        <td>${row.timestamp}</td>
-                        <td><span class="badge bg-secondary">${row.method}</span></td>
-                        <td class="log-url-cell" title="${row.url}">${row.url}</td>
-                        <td class="${statusClass} fw-bold">${row.status_code}</td>
-                        <td>${row.size}</td>
-                        <td>${botBadge}</td>
-                        <td>${attackBadge}</td>
+                tbody.append(`
+                    <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+                        <td class="py-3 px-1 font-mono text-xs">${r.ip}</td>
+                        <td class="py-3 px-1 text-slate-500">${r.timestamp}</td>
+                        <td class="py-3 px-1"><span class="bg-slate-100 px-2 py-0.5 rounded text-[10px] font-bold">${r.method}</span></td>
+                        <td class="py-3 px-1 max-w-[200px] truncate text-slate-600" title="${r.url}">${r.url}</td>
+                        <td class="py-3 px-1 font-bold ${statusCls}">${r.status_code}</td>
+                        <td class="py-3 px-1 text-slate-500">${r.size}</td>
+                        <td class="py-3 px-1">${botBadge}</td>
+                        <td class="py-3 px-1">${attackBadge}</td>
                     </tr>
                 `);
-        });
+            });
 
-        // Init DataTable
-        if (dataTable) {
-          dataTable.destroy();
-        }
-        dataTable = $("#logTable").DataTable({
-          pageLength: 25,
-          order: [[1, "desc"]],
-          language: {
-            url: "//cdn.datatables.net/plug-ins/1.13.6/i18n/id.json",
-          },
-        });
+            if (dataTable) dataTable.destroy();
+            dataTable = $('#logTable').DataTable({
+                pageLength: 15,
+                searching: true,
+                dom: 'lrtip',
+                language: { paginate: { previous: '<i class="fas fa-chevron-left"></i>', next: '<i class="fas fa-chevron-right"></i>' } }
+            });
 
-        // Setup filters
-        $("#filterIP, #filterURL, #filterStatus, #filterBot, #filterAttack").on(
-          "keyup change",
-          function () {
-            applyFilters();
-          },
-        );
-      }
-
-      function applyFilters() {
-        const filterIP = $("#filterIP").val().toLowerCase();
-        const filterURL = $("#filterURL").val().toLowerCase();
-        const filterStatus = $("#filterStatus").val();
-        const filterBot = $("#filterBot").val();
-        const filterAttack = $("#filterAttack").val();
-
-        if (!dataTable) return;
-
-        $.fn.dataTable.ext.search = [];
-        $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
-          const row = currentData[dataIndex];
-
-          // IP filter
-          if (filterIP && !row.ip.toLowerCase().includes(filterIP))
-            return false;
-
-          // URL filter
-          if (filterURL && !row.url.toLowerCase().includes(filterURL))
-            return false;
-
-          // Status filter
-          if (filterStatus && row.status_code != filterStatus) return false;
-
-          // Bot filter
-          if (filterBot === "bot" && !row.bot_name) return false;
-          if (filterBot === "human" && row.bot_name) return false;
-
-          // Attack filter
-          if (filterAttack === "clean" && row.attack_type) return false;
-          if (filterAttack && filterAttack !== "clean" && filterAttack !== "") {
-            if (!row.attack_type) return false;
-            if (!row.attack_type.includes(filterAttack)) return false;
-          }
-
-          return true;
-        });
-
-        dataTable.draw();
-      }
-
-      function exportData(format) {
-        // Kirim data yang sedang difilter
-        const filteredData = [];
-        const tableData = dataTable
-          ? dataTable.rows({ search: "applied" }).data()
-          : [];
-
-        // Kumpulkan data yang tampil
-        $("#logTableBody tr").each(function () {
-          const cells = $(this).find("td");
-          if (cells.length) {
-            // Cari data dari currentData berdasarkan IP dan timestamp
-            const ip = cells.eq(0).text().trim();
-            const timestamp = cells.eq(1).text().trim();
-            const row = currentData.find(
-              (r) => r.ip === ip && r.timestamp === timestamp,
-            );
-            if (row) filteredData.push(row);
-          }
-        });
-
-        if (filteredData.length === 0) {
-          alert("Tidak ada data untuk diexport");
-          return;
+            $('#filterIP, #filterURL, #filterStatus, #filterBot, #filterAttack').on('keyup change', applyFilters);
         }
 
-        $.ajax({
-          url: `/export/${format}`,
-          type: "POST",
-          contentType: "application/json",
-          data: JSON.stringify({ data: filteredData }),
-          xhrFields: {
-            responseType: "blob",
-          },
-          success: function (blob, status, xhr) {
-            const contentDisposition = xhr.getResponseHeader(
-              "Content-Disposition",
-            );
-            let filename = `log_analysis.${format}`;
-            if (contentDisposition) {
-              const match = contentDisposition.match(/filename="?([^"]+)"?/);
-              if (match) filename = match[1];
-            }
+        function applyFilters() {
+            const ip = $('#filterIP').val().toLowerCase();
+            const url = $('#filterURL').val().toLowerCase();
+            const status = $('#filterStatus').val();
+            const bot = $('#filterBot').val();
+            const atk = $('#filterAttack').val();
 
-            const link = document.createElement("a");
-            link.href = URL.createObjectURL(blob);
-            link.download = filename;
-            link.click();
-            URL.revokeObjectURL(link.href);
-          },
-          error: function () {
-            alert("Gagal export data");
-          },
-        });
-      }
+            $.fn.dataTable.ext.search = [(settings, data, dataIndex) => {
+                const row = currentData[dataIndex];
+                if (ip && !row.ip.toLowerCase().includes(ip)) return false;
+                if (url && !row.url.toLowerCase().includes(url)) return false;
+                if (status && row.status_code != status) return false;
+                if (bot === 'bot' && !row.bot_name) return false;
+                if (bot === 'human' && row.bot_name) return false;
+                if (atk === 'clean' && row.attack_type) return false;
+                if (atk && atk !== 'clean' && (!row.attack_type || !row.attack_type.includes(atk))) return false;
+                return true;
+            }];
+            dataTable.draw();
+        }
+
+        function exportData(format) {
+            const data = currentData;
+            if (!data.length) return alert(t.msg_no_data);
+            $.ajax({
+                url: `/export/${format}`,
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({ data }),
+                xhrFields: { responseType: 'blob' },
+                success: (blob) => {
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    link.download = `logs.${format}`;
+                    link.click();
+                }
+            });
+        }
+
+        @keyframes progress {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
     </script>
-  </body>
+</body>
 </html>
