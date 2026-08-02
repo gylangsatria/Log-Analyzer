@@ -123,15 +123,19 @@ def parse_log_line(line):
         }
     return None
 
-def parse_log_file(file_content):
-    """Parse seluruh isi file log dengan efisien"""
-    # Menggunakan generator untuk menghemat memori pada file besar
-    def get_lines():
-        for line in file_content.decode('utf-8').splitlines():
-            if line.strip():
-                yield line
-
-    data = [parsed for line in get_lines() if (parsed := parse_log_line(line))]
+def parse_log_file(file_stream):
+    """Parse seluruh isi file log dengan efisien dari stream"""
+    data = []
+    # Reset stream ke awal
+    file_stream.seek(0)
+    
+    for line in file_stream:
+        line_str = line.decode('utf-8').strip()
+        if line_str:
+            parsed = parse_log_line(line_str)
+            if parsed:
+                data.append(parsed)
+    
     return pd.DataFrame(data)
 
 @app.route('/')
@@ -148,8 +152,8 @@ def upload_file():
         return jsonify({'error': 'Nama file kosong'}), 400
     
     try:
-        content = file.read()
-        df = parse_log_file(content)
+        # Gunakan iterator untuk menghemat memori
+        df = parse_log_file(file)
         
         if df.empty:
             return jsonify({'error': 'Tidak ada data log yang valid'}), 400
@@ -179,7 +183,8 @@ def upload_file():
         attack_counts = df[df['attack_type'].notna()]['attack_type'].value_counts().to_dict()
         suspicious_ips_count = df[df['attack_type'].notna()]['ip'].nunique()
         attack_summary = {}
-        for atk_type in ['Bruteforce', 'Scanning', 'Suspicious']:
+        # Termasuk jenis serangan baru dalam ringkasan
+        for atk_type in ['Bruteforce', 'Scanning', 'Suspicious', 'SQL Injection', 'XSS', 'Path Traversal']:
             mask = df['attack_type'].notna() & df['attack_type'].str.contains(atk_type, na=False)
             count = mask.sum()
             if count > 0:
