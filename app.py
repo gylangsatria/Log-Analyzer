@@ -121,31 +121,33 @@ ATTACK_PATTERNS = {
 }
 
 def detect_attacks(df):
-    df['attack_type'] = None
-    def check_url(url):
-        found = set()
-        url_lower = url.lower()
-        for path in SUSPICIOUS_PATHS:
-            if path in url_lower:
-                found.add('Suspicious')
-                break
-        for name, pattern in ATTACK_PATTERNS.items():
-            if pattern.search(url):
-                found.add(name)
-        return found
+    df['attack_type'] = ""
+    
+    # Vectorized suspicious path check
+    path_regex = '|'.join([re.escape(p) for p in SUSPICIOUS_PATHS])
+    is_suspicious = df['url'].str.contains(path_regex, case=False, na=False)
+    df.loc[is_suspicious, 'attack_type'] += "Suspicious, "
 
-    ip_groups = df.groupby('ip')
-    for ip, group in ip_groups:
-        attacks = set()
-        if len(group[group['status_code'].isin([401, 403])]) >= 3:
-            attacks.add('Bruteforce')
-        if len(group[group['status_code'] == 404]) >= 5 or group['url'].nunique() >= 10:
-            attacks.add('Scanning')
-        for url in group['url']:
-            attacks.update(check_url(url))
-        if attacks:
-            attack_str = ', '.join(sorted(attacks))
-            df.loc[df['ip'] == ip, 'attack_type'] = attack_str
+    # Vectorized attack patterns
+    for name, pattern in ATTACK_PATTERNS.items():
+        is_attack = df['url'].str.contains(pattern.pattern, case=False, na=False, regex=True)
+        df.loc[is_attack, 'attack_type'] += f"{name}, "
+
+    # IP based detection
+    ip_stats = df.groupby('ip').agg({
+        'status_code': [lambda x: (x.isin([401, 403])).sum(), lambda x: (x == 404).sum()],
+        'url': 'nunique'
+    })
+    
+    bruteforce_ips = ip_stats[ip_stats['status_code']['<lambda_0>'] >= 3].index
+    scanning_ips = ip_stats[(ip_stats['status_code']['<lambda_1>'] >= 5) | (ip_stats['url']['nunique'] >= 10)].index
+    
+    df.loc[df['ip'].isin(bruteforce_ips), 'attack_type'] += "Bruteforce, "
+    df.loc[df['ip'].isin(scanning_ips), 'attack_type'] += "Scanning, "
+    
+    # Cleanup
+    df['attack_type'] = df['attack_type'].str.strip(', ')
+    df.loc[df['attack_type'] == "", 'attack_type'] = None
     return df
 
 def parse_log_line(line):
@@ -171,16 +173,47 @@ def parse_log_line(line):
     return None
 
 def parse_log_file(file_stream):
-    data = []
     file_stream.seek(0)
-    # Read as text to avoid manual decode issues
     content = file_stream.read().decode('utf-8', errors='ignore')
-    for line in content.splitlines():
-        line_str = line.strip()
-        if line_str:
-            parsed = parse_log_line(line_str)
+    
+    # Use pandas read_csv with regex engine for fast parsing
+    # This matches the LOG_PATTERN: (\S+) - - \[(.*?)\] "(\S+) (\S+) HTTP/\S+" (\d+) (\d+) "(.*?)" "(.*?)"
+    try:
+        df = pd.read_csv(
+            io.StringIO(content),
+            sep=r'\s+(?=(?:[^"]*"[^"]*")*[^"]*$)(?![^\[]*\])',
+            engine='python',
+            header=None,
+            usecols=[0, 3, 5, 6, 8, 9, 11], # IP, Time, Method, URL, Status, Size, Agent
+            names=['ip', 'timestamp', 'method', 'url', 'status_code', 'size', 'user_agent'],
+            na_values='-',
+            keep_default_na=False
+        )
+        
+        # Cleanup data
+        df['timestamp'] = df['timestamp'].str.strip('[]')
+        df['timestamp'] = pd.to_datetime(df['timestamp'], format='%d/%b/%Y:%H:%M:%S %z', errors='coerce')
+        df['method'] = df['method'].str.strip('"')
+        df['url'] = df['url'].str.strip('"')
+        df['status_code'] = pd.to_numeric(df['status_code'], errors='coerce').fillna(0).astype(int)
+        df['size'] = pd.to_numeric(df['size'], errors='coerce').fillna(0).astype(int)
+        df['user_agent'] = df['user_agent'].str.strip('"')
+        
+        # Bot detection
+        bots = ['Googlebot', 'DotBot', 'Bingbot', 'AhrefsBot', 'SemrushBot']
+        df['bot_name'] = None
+        for bot in bots:
+            df.loc[df['user_agent'].str.contains(bot, na=False), 'bot_name'] = bot
+        df['is_bot'] = df['bot_name'].notna()
+        
+        return df.dropna(subset=['ip'])
+    except:
+        # Fallback to slow manual parsing if regex fails
+        data = []
+        for line in content.splitlines():
+            parsed = parse_log_line(line)
             if parsed: data.append(parsed)
-    return pd.DataFrame(data)
+        return pd.DataFrame(data)
 
 @app.route('/')
 def index():
