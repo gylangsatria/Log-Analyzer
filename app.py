@@ -56,7 +56,7 @@ TRANSLATIONS = {
         'msg_invalid_data': 'No valid log data found'
     },
     'id': {
-        'title': 'Penganalisis Log',
+        'title': 'Log Analyzer',
         'upload_title': 'Unggah Berkas Log',
         'upload_desc': 'Tarik & lepas atau klik untuk unggah (.log, .txt)',
         'btn_choose': 'Pilih Berkas',
