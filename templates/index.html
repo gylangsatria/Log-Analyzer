@@ -152,6 +152,12 @@
                   <i class="fas fa-file-csv me-1"></i>Export CSV
                 </button>
                 <button
+                  class="btn btn-sm btn-outline-success me-2"
+                  onclick="exportData('xlsx')"
+                >
+                  <i class="fas fa-file-excel me-1"></i>Export Excel
+                </button>
+                <button
                   class="btn btn-sm btn-info"
                   onclick="exportData('json')"
                 >
@@ -202,6 +208,9 @@
                     <option value="clean">Bersih (No Attack)</option>
                     <option value="Bruteforce">Bruteforce</option>
                     <option value="Scanning">Scanning</option>
+                    <option value="SQL Injection">SQL Injection</option>
+                    <option value="XSS">XSS</option>
+                    <option value="Path Traversal">Path Traversal</option>
                     <option value="Suspicious">Suspicious</option>
                   </select>
                 </div>
@@ -355,9 +364,11 @@
 
           const attackBadge = row.attack_type
             ? row.attack_type.split(', ').map(type => {
-                const cls = type === 'Bruteforce' ? 'badge-attack-bruteforce' :
-                            type === 'Scanning' ? 'badge-attack-scanning' :
-                            'badge-attack-suspicious';
+                let cls = 'badge-attack-suspicious';
+                if (type === 'Bruteforce') cls = 'badge-attack-bruteforce';
+                else if (type === 'Scanning') cls = 'badge-attack-scanning';
+                else if (['SQL Injection', 'XSS', 'Path Traversal'].includes(type)) cls = 'badge-attack-critical';
+                
                 return `<span class="${cls}"><i class="fas fa-exclamation-circle me-1"></i>${type}</span>`;
               }).join(' ')
             : '<span class="text-muted small">—</span>';

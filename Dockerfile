@@ -12,5 +12,5 @@ COPY . .
 # Expose port
 EXPOSE 5000
 
-# Jalankan aplikasi
-CMD ["python", "app.py"]
+# Jalankan aplikasi menggunakan Gunicorn untuk production
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "4", "--timeout", "120", "app:app"]

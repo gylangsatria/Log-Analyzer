@@ -29,10 +29,35 @@ SUSPICIOUS_PATHS = [
     '/database', '/sql', '/mysql', '/pma', '/panel', '/cpanel'
 ]
 
+# Pola serangan SQL Injection & XSS
+ATTACK_PATTERNS = {
+    'SQL Injection': re.compile(r"union\s+select|select\s+.*\s+from|insert\s+into|delete\s+from|update\s+.*\s+set|drop\s+table|sleep\(|benchmark\(|' OR '1'='1", re.I),
+    'XSS': re.compile(r"<script.*?>|javascript:|onerror=|onload=|alert\(", re.I),
+    'Path Traversal': re.compile(r"\.\.\/|\.\.\\", re.I)
+}
+
 
 def detect_attacks(df):
-    """Deteksi pola serangan (Bruteforce, Scanning, Suspicious) dari IP"""
+    """Deteksi pola serangan (Bruteforce, Scanning, SQLi, XSS, Path Traversal) dari IP"""
     df['attack_type'] = None
+
+    # Pre-check URL patterns for efficiency
+    def check_url(url):
+        found = set()
+        url_lower = url.lower()
+        
+        # 1. Suspicious Paths
+        for path in SUSPICIOUS_PATHS:
+            if path in url_lower:
+                found.add('Suspicious')
+                break
+        
+        # 2. SQLi, XSS, Traversal
+        for name, pattern in ATTACK_PATTERNS.items():
+            if pattern.search(url):
+                found.add(name)
+        
+        return found
 
     # Analisis per IP
     ip_groups = df.groupby('ip')
@@ -40,28 +65,17 @@ def detect_attacks(df):
     for ip, group in ip_groups:
         attacks = set()
 
-        # 1. Bruteforce: banyak request 401 (Unauthorized) / 403 (Forbidden)
-        failed_auth = group[group['status_code'].isin([401, 403])]
-        if len(failed_auth) >= 3:
+        # 1. Bruteforce: banyak request 401/403
+        if len(group[group['status_code'].isin([401, 403])]) >= 3:
             attacks.add('Bruteforce')
 
-        # 2. Scanning: banyak 404 (Not Found)
-        not_found = group[group['status_code'] == 404]
-        if len(not_found) >= 5:
+        # 2. Scanning: banyak 404 atau URL unik
+        if len(group[group['status_code'] == 404]) >= 5 or group['url'].nunique() >= 10:
             attacks.add('Scanning')
 
-        # 3. Directory busting: banyak URL unik dari IP yang sama
-        unique_urls = group['url'].nunique()
-        if unique_urls >= 10:
-            attacks.add('Scanning')
-
-        # 4. Path mencurigakan
+        # 3. Payload analysis
         for url in group['url']:
-            url_lower = url.lower()
-            for path in SUSPICIOUS_PATHS:
-                if path in url_lower:
-                    attacks.add('Suspicious')
-                    break
+            attacks.update(check_url(url))
 
         # Tandai semua baris dari IP ini
         if attacks:
@@ -110,14 +124,14 @@ def parse_log_line(line):
     return None
 
 def parse_log_file(file_content):
-    """Parse seluruh isi file log"""
-    lines = file_content.decode('utf-8').split('\n')
-    data = []
-    for line in lines:
-        if line.strip():
-            parsed = parse_log_line(line)
-            if parsed:
-                data.append(parsed)
+    """Parse seluruh isi file log dengan efisien"""
+    # Menggunakan generator untuk menghemat memori pada file besar
+    def get_lines():
+        for line in file_content.decode('utf-8').splitlines():
+            if line.strip():
+                yield line
+
+    data = [parsed for line in get_lines() if (parsed := parse_log_line(line))]
     return pd.DataFrame(data)
 
 @app.route('/')
@@ -245,9 +259,12 @@ def upload_file():
 
 @app.route('/export/<format>', methods=['POST'])
 def export_data(format):
-    """Export data ke CSV atau JSON"""
+    """Export data ke CSV, JSON, atau XLSX"""
     try:
         data = request.json.get('data', [])
+        if not data:
+            return jsonify({'error': 'Data kosong'}), 400
+            
         df = pd.DataFrame(data)
         
         if format == 'csv':
@@ -259,6 +276,17 @@ def export_data(format):
                 mimetype='text/csv',
                 as_attachment=True,
                 download_name='log_analysis.csv'
+            )
+        elif format == 'xlsx':
+            output = io.BytesIO()
+            with pd.ExcelWriter(output, engine='openpyxl') as writer:
+                df.to_excel(writer, index=False, sheet_name='Log Analysis')
+            output.seek(0)
+            return send_file(
+                output,
+                mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                as_attachment=True,
+                download_name='log_analysis.xlsx'
             )
         elif format == 'json':
             return jsonify(df.to_dict(orient='records'))
