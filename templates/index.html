@@ -14,6 +14,10 @@
         .dataTables_wrapper .dataTables_paginate .paginate_button.current { background: #1e293b !important; color: white !important; border: none; }
         table.dataTable thead th { border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
         .stat-card { @apply bg-white p-4 rounded-lg border border-slate-200 shadow-sm; }
+        @keyframes progress {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans antialiased">
@@ -140,51 +144,157 @@
     </div>
 
     <script>
-        let currentData = [];
-        let dataTable = null;
-        const translations = {{ t|tojson }};
+        (function() {
+            let currentData = [];
+            let dataTable = null;
+            const translations = {{ t|tojson }};
 
-        $('#dropZone').on('click', () => $('#fileInput').click());
-        $('#dropZone').on('dragover', (e) => { e.preventDefault(); $('#dropZone').addClass('bg-slate-50'); });
-        $('#dropZone').on('dragleave', () => $('#dropZone').removeClass('bg-slate-50'));
-        $('#dropZone').on('drop', (e) => {
-            e.preventDefault();
-            $('#dropZone').removeClass('bg-slate-50');
-            const files = e.originalEvent.dataTransfer.files;
-            if (files.length) { $('#fileInput')[0].files = files; uploadFile(); }
-        });
-        $('#fileInput').on('change', uploadFile);
+            const $dropZone = $('#dropZone');
+            const $fileInput = $('#fileInput');
 
-        function uploadFile() {
-            const file = $('#fileInput')[0].files[0];
-            if (!file) return;
-            const formData = new FormData();
-            formData.append('file', file);
-            $('#uploadProgress').show();
-            $('#statsSection').hide();
-
-            $.ajax({
-                url: '/upload',
-                type: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: (res) => {
-                    $('#uploadProgress').hide();
-                    if (res.success) {
-                        currentData = res.data;
-                        displayStats(res);
-                        $('#chartStatus').html(res.charts.status);
-                        $('#chartIPs').html(res.charts.ips);
-                        $('#chartTraffic').html(res.charts.traffic);
-                        displayTable(res.data);
-                        $('#statsSection').fadeIn();
-                        setTimeout(() => window.dispatchEvent(new Event('resize')), 200);
-                    }
-                },
-                error: (xhr) => { $('#uploadProgress').hide(); alert(xhr.responseJSON?.error || translations.msg_upload_fail); }
+            // Global prevent for drag events on the zone
+            $dropZone.on('drag dragstart dragend dragover dragenter dragleave drop', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
             });
-        }
+
+            $dropZone.on('dragover dragenter', () => $dropZone.addClass('bg-slate-50 border-slate-400'));
+            $dropZone.on('dragleave dragend drop', () => $dropZone.removeClass('bg-slate-50 border-slate-400'));
+
+            $dropZone.on('drop', function(e) {
+                const files = e.originalEvent.dataTransfer.files;
+                if (files && files.length) {
+                    handleUpload(files[0]);
+                }
+            });
+
+            $fileInput.on('change', function(e) {
+                if (this.files && this.files.length) {
+                    handleUpload(this.files[0]);
+                }
+            });
+
+            window.handleUpload = function(file) {
+                if (!file) return;
+                const formData = new FormData();
+                formData.append('file', file);
+                
+                $('#uploadProgress').removeClass('hidden').show();
+                $('#statsSection').hide();
+
+                $.ajax({
+                    url: '/upload',
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    success: (res) => {
+                        $fileInput.val('');
+                        $('#uploadProgress').hide();
+                        if (res.success) {
+                            currentData = res.data;
+                            displayStats(res);
+                            $('#chartStatus').html(res.charts.status);
+                            $('#chartIPs').html(res.charts.ips);
+                            $('#chartTraffic').html(res.charts.traffic);
+                            displayTable(res.data);
+                            $('#statsSection').removeClass('hidden').fadeIn();
+                            setTimeout(() => window.dispatchEvent(new Event('resize')), 200);
+                        }
+                    },
+                    error: (xhr) => {
+                        $('#uploadProgress').hide();
+                        $fileInput.val('');
+                        alert(xhr.responseJSON?.error || translations.msg_upload_fail);
+                    }
+                });
+            };
+
+            function displayStats(data) {
+                $('#totalRequests').text(data.total);
+                $('#uniqueIPs').text(data.unique_ips);
+                $('#suspiciousCount').text(data.suspicious_ips);
+                let botCount = 0, errorCount = 0;
+                data.data.forEach(r => { 
+                    if (r.bot_name) botCount++; 
+                    if (r.status_code >= 400) errorCount++; 
+                });
+                $('#botCount').text(botCount);
+                $('#errorCount').text(errorCount);
+            }
+
+            function displayTable(data) {
+                const tbody = $('#logTableBody').empty();
+                data.forEach(r => {
+                    const botBadge = r.bot_name ? `<span class="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">${r.bot_name}</span>` : `<span class="text-slate-400 text-xs">Human</span>`;
+                    const statusCls = r.status_code >= 400 ? 'text-red-600' : (r.status_code >= 300 ? 'text-amber-600' : 'text-emerald-600');
+                    const attackBadge = r.attack_type ? `<span class="bg-red-100 text-red-700 px-2 py-0.5 rounded text-[10px] font-bold uppercase">${r.attack_type}</span>` : `<span class="text-slate-300">—</span>`;
+                    
+                    tbody.append(`
+                        <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+                            <td class="py-3 px-1 font-mono text-xs">${r.ip}</td>
+                            <td class="py-3 px-1 text-slate-500">${r.timestamp}</td>
+                            <td class="py-3 px-1"><span class="bg-slate-100 px-2 py-0.5 rounded text-[10px] font-bold">${r.method}</span></td>
+                            <td class="py-3 px-1 max-w-[200px] truncate text-slate-600" title="${r.url}">${r.url}</td>
+                            <td class="py-3 px-1 font-bold ${statusCls}">${r.status_code}</td>
+                            <td class="py-3 px-1 text-slate-500">${r.size}</td>
+                            <td class="py-3 px-1">${botBadge}</td>
+                            <td class="py-3 px-1">${attackBadge}</td>
+                        </tr>
+                    `);
+                });
+
+                if (dataTable) dataTable.destroy();
+                dataTable = $('#logTable').DataTable({
+                    pageLength: 15,
+                    searching: true,
+                    dom: 'lrtip',
+                    language: { paginate: { previous: '<i class="fas fa-chevron-left"></i>', next: '<i class="fas fa-chevron-right"></i>' } }
+                });
+
+                $('#filterIP, #filterURL, #filterStatus, #filterBot, #filterAttack').off('keyup change').on('keyup change', applyFilters);
+            }
+
+            function applyFilters() {
+                const ip = $('#filterIP').val().toLowerCase();
+                const url = $('#filterURL').val().toLowerCase();
+                const status = $('#filterStatus').val();
+                const bot = $('#filterBot').val();
+                const atk = $('#filterAttack').val();
+
+                $.fn.dataTable.ext.search = [(settings, data, dataIndex) => {
+                    const row = currentData[dataIndex];
+                    if (!row) return true;
+                    if (ip && !row.ip.toLowerCase().includes(ip)) return false;
+                    if (url && !row.url.toLowerCase().includes(url)) return false;
+                    if (status && row.status_code != status) return false;
+                    if (bot === 'bot' && !row.bot_name) return false;
+                    if (bot === 'human' && row.bot_name) return false;
+                    if (atk === 'clean' && row.attack_type) return false;
+                    if (atk && atk !== 'clean' && (!row.attack_type || !row.attack_type.includes(atk))) return false;
+                    return true;
+                }];
+                dataTable.draw();
+            }
+
+            window.exportData = function(format) {
+                const data = currentData;
+                if (!data.length) return alert(translations.msg_no_data);
+                $.ajax({
+                    url: `/export/${format}`,
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ data }),
+                    xhrFields: { responseType: 'blob' },
+                    success: (blob) => {
+                        const link = document.createElement('a');
+                        link.href = URL.createObjectURL(blob);
+                        link.download = `logs.${format}`;
+                        link.click();
+                    }
+                });
+            };
+        })();
 
         function displayStats(data) {
             $('#totalRequests').text(data.total);
@@ -265,11 +375,6 @@
                     link.click();
                 }
             });
-        }
-
-        @keyframes progress {
-            0% { transform: translateX(-100%); }
-            100% { transform: translateX(100%); }
         }
     </script>
 </body>

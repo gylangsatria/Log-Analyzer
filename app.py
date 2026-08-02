@@ -173,8 +173,10 @@ def parse_log_line(line):
 def parse_log_file(file_stream):
     data = []
     file_stream.seek(0)
-    for line in file_stream:
-        line_str = line.decode('utf-8').strip()
+    # Read as text to avoid manual decode issues
+    content = file_stream.read().decode('utf-8', errors='ignore')
+    for line in content.splitlines():
+        line_str = line.strip()
         if line_str:
             parsed = parse_log_line(line_str)
             if parsed: data.append(parsed)
